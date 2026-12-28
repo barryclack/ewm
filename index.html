@@ -229,26 +229,26 @@ function toast(msg){
 
 /* ---------- base64url 编解码（兼容中文） ---------- */
 function b64urlEncode(str){
-  let binary;
-  if (typeof TextEncoder !== 'undefined'){
-    const bytes = new TextEncoder().encode(str);
-    binary = '';
-    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  } else {
-    binary = unescape(encodeURIComponent(str));
-  }
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 function b64urlDecode(str){
   str = str.replace(/-/g, '+').replace(/_/g, '/');
   while (str.length % 4) str += '=';
   const binary = atob(str);
-  if (typeof TextDecoder !== 'undefined'){
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return new TextDecoder().decode(bytes);
-  }
-  return decodeURIComponent(escape(binary));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+/* ---------- 时间戳压缩：毫秒 -> 秒级 base36 ---------- */
+function encodeTs(ts){
+  return Math.floor(ts / 1000).toString(36);
+}
+function decodeTs(str){
+  return parseInt(str, 36) * 1000;
 }
 
 /* ============================================================
@@ -552,23 +552,20 @@ function drawQR(ctx, text, x, y, size){
 
 /* ============================================================
    分享 URL 构建与解码
+   - 时间压缩为秒级 base36 字符串
    ============================================================ */
 function getShareBaseUrl(){
-  try {
-    const u = new URL(location.href);
-    u.hash = '';
-    u.search = '';
-    return u.href;
-  } catch (e) {
-    return location.href.split('#')[0].split('?')[0];
-  }
+  const u = new URL(location.href);
+  u.hash = '';
+  u.search = '';
+  return u.href;
 }
 
 function buildShareUrl(){
   const base = getShareBaseUrl();
   const payload = {
     c: getCustomer(),
-    r: records.map(r => [r.date, r.time, r.content])
+    r: records.map(r => [encodeTs(r.ts), r.content])
   };
   const encoded = b64urlEncode(JSON.stringify(payload));
   return base + '#v=' + encoded;
@@ -576,17 +573,20 @@ function buildShareUrl(){
 
 function decodeShareData(b64){
   try {
-    const json = b64urlDecode(b64);
-    const payload = JSON.parse(json);
+    const payload = JSON.parse(b64urlDecode(b64));
     return {
       customer: payload.c || '',
-      records: (payload.r || []).map((r, i) => ({
-        id: 'share_' + i,
-        ts: 0,
-        date: r[0] || '',
-        time: r[1] || '',
-        content: r[2] || ''
-      }))
+      records: (payload.r || []).map((r, i) => {
+        const ts = decodeTs(r[0]);
+        const d = new Date(ts);
+        return {
+          id: 'share_' + i,
+          ts: ts,
+          date: fmtDate(d),
+          time: fmtTime(d),
+          content: r[1] || ''
+        };
+      })
     };
   } catch (e) {
     return null;
@@ -657,10 +657,8 @@ function buildCanvas(){
   const customerName = getCustomer();
   const shareUrl = buildShareUrl();
 
-  /* 右上角二维码 */
   blocks.push({ type: 'qr', text: shareUrl, x: QR_X, y: QR_Y, size: QR_SIZE });
 
-  /* 标题和日期（左侧） */
   blocks.push({
     type: 'text', lines: ['二维码记录'], font: F.title, color: '#111111',
     lineH: 56, y: QR_Y + 42, align: 'left', x: PAD
@@ -784,7 +782,6 @@ document.getElementById('clearBtn').addEventListener('click', function(){
       document.getElementById('customer').value = data.customer;
       try { localStorage.setItem(CUSTOMER_KEY, data.customer); } catch (e) {}
 
-      /* 清除 hash，避免刷新页面时重复覆盖 */
       try {
         history.replaceState(null, '', location.href.split('#')[0]);
       } catch (e) {
