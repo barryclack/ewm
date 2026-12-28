@@ -757,7 +757,10 @@ function buildCanvas(){
   y = QR_Y + QR_SIZE + 24;
   pushHR(30);
 
-  pushText('客户：' + (customerName || '未填写'), F.cust, '#07C160', 56, 8, 'left');
+  /* 只有填写了客户姓名才显示客户栏 */
+  if (customerName){
+    pushText('客户：' + customerName, F.cust, '#07C160', 56, 8, 'left');
+  }
 
   if (!records.length){
     pushText('暂无记录', F.body, '#999999', 46, 24, 'center');
@@ -807,9 +810,6 @@ async function showImage(){
   if (!records.length){
     toast('还没有记录');
     return;
-  }
-  if (!getCustomer()){
-    toast('建议先填写客户姓名');
   }
 
   const imgBtn = document.getElementById('imgBtn');
