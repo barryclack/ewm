@@ -50,25 +50,40 @@
   }
   input[type="text"]:focus { border-color: #07C160; background: #fff; }
 
-  .actions { display: flex; gap: 12px; margin-bottom: 14px; }
+  .actions { display: flex; gap: 10px; margin-bottom: 14px; }
   .btn {
     flex: 1;
+    min-width: 0;
     height: 52px;
     border-radius: 14px;
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 600;
     border: none;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 4px;
+    padding: 0 4px;
+    white-space: nowrap;
     transition: transform .1s, opacity .1s;
+    position: relative;
+    overflow: hidden;
   }
   .btn:active { transform: scale(.97); opacity: .88; }
   .btn-primary { background: #07C160; color: #fff; box-shadow: 0 4px 12px rgba(7,193,96,.3); }
   .btn-blue { background: #1989fa; color: #fff; box-shadow: 0 4px 12px rgba(25,137,250,.3); }
+  .btn-purple { background: #722ed1; color: #fff; box-shadow: 0 4px 12px rgba(114,46,209,.3); }
   .btn:disabled { opacity: .6; }
+
+  #albumInput {
+    position: absolute;
+    left: 0; top: 0;
+    width: 100%; height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 0;
+  }
 
   .mini-btn {
     background: none; border: none; color: #576b95;
@@ -173,9 +188,9 @@
   <div class="actions">
     <button class="btn btn-primary" id="scanBtn">📷 扫码</button>
     <button class="btn btn-blue" id="imgBtn">🖼 生成图片</button>
-  </div>
-  <div style="text-align:center;margin:-6px 0 14px;">
-    <button class="mini-btn" id="manualBtn">手动输入二维码内容</button>
+    <label class="btn btn-purple" id="albumBtn">📁 相册
+      <input type="file" id="albumInput" accept="image/*">
+    </label>
   </div>
 
   <div class="card">
@@ -254,26 +269,13 @@ function decodeTs(str){ return parseInt(str, 36) * 1000; }
 const STORAGE_KEY = 'qr_record_v2';
 const CUSTOMER_KEY = 'qr_customer_v2';
 let records = [];
-let isShareData = false;  /* true = 当前数据来自二维码，不写入本地存储 */
+let isShareData = false;
 
-function loadData(){
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    records = raw ? JSON.parse(raw) : [];
-  } catch (e) { records = []; }
-  if (!Array.isArray(records)) records = [];
-}
 function saveData(){
   if (isShareData) return;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (e) {}
 }
 
-function loadCustomer(){
-  try {
-    const v = localStorage.getItem(CUSTOMER_KEY);
-    if (v) document.getElementById('customer').value = v;
-  } catch (e) {}
-}
 function getCustomer(){
   return (document.getElementById('customer').value || '').trim();
 }
@@ -286,7 +288,7 @@ function render(){
   document.getElementById('count').textContent = records.length;
 
   if (!records.length){
-    list.innerHTML = '<li class="empty">还没有记录，点击「扫码」开始</li>';
+    list.innerHTML = '<li class="empty">还没有记录，点击「扫码」或「相册」开始</li>';
     return;
   }
 
@@ -359,14 +361,6 @@ function addRecord(content){
   render();
   toast(dup ? '已重复添加' : '已记录 ✓');
 }
-
-/* ============================================================
-   手动输入
-   ============================================================ */
-document.getElementById('manualBtn').addEventListener('click', function(){
-  const t = prompt('请输入 / 粘贴二维码内容：');
-  if (t && t.trim()) addRecord(t.trim());
-});
 
 /* ============================================================
    外部脚本加载：带超时 + 清理
@@ -471,7 +465,7 @@ function ensureScannerLib(){
 }
 
 /* ============================================================
-   扫码
+   扫码（摄像头）
    ============================================================ */
 let scanner = null;
 
@@ -518,7 +512,7 @@ async function startScan(){
     scanner = null;
     alert(
       '无法打开摄像头：' + ((err && err.message) ? err.message : err) +
-      '\n\n请确认：\n1. 页面使用 https 打开\n2. 已允许微信使用相机\n3. 或改用「手动输入二维码内容」'
+      '\n\n请确认：\n1. 页面使用 https 打开\n2. 已允许微信使用相机'
     );
   }
 }
@@ -544,6 +538,60 @@ async function onDecoded(text){
 
 document.getElementById('scanBtn').addEventListener('click', startScan);
 document.getElementById('cancelScan').addEventListener('click', stopScan);
+
+/* ============================================================
+   相册识别二维码
+   ============================================================ */
+let albumBusy = false;
+
+async function scanFromAlbum(file){
+  if (albumBusy) return;
+  albumBusy = true;
+  toast('正在识别图片...');
+
+  try {
+    await ensureScannerLib();
+  } catch (err) {
+    albumBusy = false;
+    alert(err.message || '扫码组件加载失败');
+    return;
+  }
+
+  const readerId = 'albumReader_' + Date.now();
+  const readerEl = document.createElement('div');
+  readerEl.id = readerId;
+  readerEl.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden;';
+  document.body.appendChild(readerEl);
+
+  let qr = null;
+  try {
+    qr = new Html5Qrcode(readerId, {
+      formatsToSupport: [ Html5QrcodeSupportedFormats.QR_CODE ],
+      verbose: false
+    });
+
+    const decoded = await qr.scanFile(file, false);
+    albumBusy = false;
+    addRecord(String(decoded).trim());
+  } catch (err) {
+    albumBusy = false;
+    const msg = (err && err.message) ? String(err.message) : '';
+    if (msg.indexOf('No MultiFormat') >= 0 || msg.indexOf('QR code') >= 0){
+      toast('图片中未识别到二维码');
+    } else {
+      toast('识别失败，请换一张清晰的二维码图片');
+    }
+  } finally {
+    try { if (qr) qr.clear(); } catch (e) {}
+    try { readerEl.remove(); } catch (e) {}
+  }
+}
+
+document.getElementById('albumInput').addEventListener('change', function(e){
+  const file = e.target.files && e.target.files[0];
+  if (file) scanFromAlbum(file);
+  e.target.value = '';
+});
 
 /* ============================================================
    绘制二维码
@@ -767,7 +815,7 @@ async function showImage(){
   const imgBtn = document.getElementById('imgBtn');
   const oldText = imgBtn.textContent;
   imgBtn.disabled = true;
-  imgBtn.textContent = '⏳ 加载中...';
+  imgBtn.textContent = '⏳ 加载中';
 
   try {
     await ensureQrLib();
@@ -825,8 +873,6 @@ document.getElementById('clearBtn').addEventListener('click', function(){
 
 /* ============================================================
    初始化
-   - 通过二维码进入：加载数据到内存，不写入本地存储
-   - 普通打开：页面默认空白，不加载历史数据
    ============================================================ */
 (function init(){
   const h = location.hash;
@@ -844,7 +890,6 @@ document.getElementById('clearBtn').addEventListener('click', function(){
     }
   }
 
-  /* 普通打开：不加载 localStorage，保持空白 */
   records = [];
   document.getElementById('customer').value = '';
   render();
