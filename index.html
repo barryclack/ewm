@@ -254,6 +254,7 @@ function decodeTs(str){ return parseInt(str, 36) * 1000; }
 const STORAGE_KEY = 'qr_record_v2';
 const CUSTOMER_KEY = 'qr_customer_v2';
 let records = [];
+let isShareData = false;  /* true = 当前数据来自二维码，不写入本地存储 */
 
 function loadData(){
   try {
@@ -263,6 +264,7 @@ function loadData(){
   if (!Array.isArray(records)) records = [];
 }
 function saveData(){
+  if (isShareData) return;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (e) {}
 }
 
@@ -393,7 +395,6 @@ function loadScript(src, timeout){
   });
 }
 
-/* 并行发起多个 CDN，谁先成功就用谁 */
 function loadFromAnyCdn(urls, checkFn, timeout){
   return new Promise((resolve, reject) => {
     let pending = urls.length;
@@ -407,22 +408,18 @@ function loadFromAnyCdn(urls, checkFn, timeout){
           resolve();
         } else {
           pending--;
-          if (pending === 0){
-            reject(new Error('loaded but global not found'));
-          }
+          if (pending === 0) reject(new Error('loaded but global not found'));
         }
       }).catch(function(){
         pending--;
-        if (pending === 0 && !resolved){
-          reject(new Error('all cdns failed'));
-        }
+        if (pending === 0 && !resolved) reject(new Error('all cdns failed'));
       });
     });
   });
 }
 
 /* ============================================================
-   二维码库（qrcode-generator）
+   二维码库
    ============================================================ */
 let qrLibPromise = null;
 
@@ -448,7 +445,7 @@ function ensureQrLib(){
 }
 
 /* ============================================================
-   扫码库（html5-qrcode）
+   扫码库
    ============================================================ */
 let scannerLibPromise = null;
 
@@ -480,7 +477,6 @@ let scanner = null;
 
 async function startScan(){
   const mask = document.getElementById('mask');
-  const scanBtn = document.getElementById('scanBtn');
   mask.classList.remove('hidden');
 
   try {
@@ -829,23 +825,17 @@ document.getElementById('clearBtn').addEventListener('click', function(){
 
 /* ============================================================
    初始化
+   - 通过二维码进入：加载数据到内存，不写入本地存储
+   - 普通打开：页面默认空白，不加载历史数据
    ============================================================ */
 (function init(){
   const h = location.hash;
   if (h && h.startsWith('#v=')){
     const data = decodeShareData(h.slice(3));
     if (data){
+      isShareData = true;
       records = data.records;
-      saveData();
       document.getElementById('customer').value = data.customer;
-      try { localStorage.setItem(CUSTOMER_KEY, data.customer); } catch (e) {}
-
-      try {
-        history.replaceState(null, '', location.href.split('#')[0]);
-      } catch (e) {
-        location.hash = '';
-      }
-
       render();
       toast('已加载分享的记录');
       return;
@@ -854,12 +844,14 @@ document.getElementById('clearBtn').addEventListener('click', function(){
     }
   }
 
-  loadData();
-  loadCustomer();
+  /* 普通打开：不加载 localStorage，保持空白 */
+  records = [];
+  document.getElementById('customer').value = '';
   render();
 })();
 
 document.getElementById('customer').addEventListener('input', function(){
+  if (isShareData) return;
   try { localStorage.setItem(CUSTOMER_KEY, this.value); } catch (e) {}
 });
 </script>
