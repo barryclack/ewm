@@ -1,673 +1,867 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
-    <title>成哥扫码器</title>
-    <style>
-        * {
-            box-sizing: border-box;
-            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            margin: 0;
-            padding: 0;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>二维码记录</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    background: #f2f3f5;
+    color: #1a1a1a;
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .app { padding: 16px 14px 60px; max-width: 620px; margin: 0 auto; }
 
-        body {
-            background: #f0f4fa;
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 8px;
-        }
+  .header {
+    background: linear-gradient(135deg, #07C160, #0a9f52);
+    border-radius: 18px;
+    padding: 18px 20px;
+    color: #fff;
+    margin-bottom: 14px;
+    box-shadow: 0 6px 18px rgba(7,193,96,.25);
+  }
+  .header h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 1px; }
 
-        .card {
-            background: white;
-            width: 100%;
-            max-width: 600px;
-            border-radius: 36px;
-            box-shadow: 0 25px 45px rgba(0,20,50,0.15);
-            padding: 22px 20px 20px 20px;
-            display: flex;
-            flex-direction: column;
-            height: 98vh;
-            max-height: 98vh;
-            overflow: hidden;
-            transition: all 0.2s;
-        }
+  .share-banner {
+    background: #fff7e6;
+    border: 1px solid #ffd591;
+    color: #d46b08;
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .share-banner button {
+    background: #d46b08;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 13px;
+  }
 
-        h1 {
-            font-size: 2rem;
-            font-weight: 650;
-            margin: 0 0 4px 0;
-            color: #0a1a32;
-            letter-spacing: -0.02em;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-shrink: 0;
-        }
-        h1 span {
-            background: #e9efff;
-            color: #1d4ed8;
-            font-size: 0.9rem;
-            font-weight: 500;
-            padding: 5px 14px;
-            border-radius: 40px;
-            margin-left: 6px;
-            border: 1px solid #ccdfff;
-            white-space: nowrap;
-        }
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 6px rgba(0,0,0,.04);
+  }
+  .label { font-size: 13px; color: #999; margin-bottom: 8px; display: block; }
+  input[type="text"] {
+    width: 100%;
+    height: 46px;
+    border: 1px solid #e5e5e5;
+    border-radius: 12px;
+    padding: 0 14px;
+    font-size: 16px;
+    background: #fafafa;
+    outline: none;
+    color: #1a1a1a;
+  }
+  input[type="text"]:focus { border-color: #07C160; background: #fff; }
+  input[readonly] { background: #f5f5f5; color: #666; }
 
-        .sub {
-            color: #2c3e5c;
-            margin-bottom: 16px;
-            font-size: 0.98rem;
-            border-left: 5px solid #2563eb;
-            padding-left: 16px;
-            background: #f8fafd;
-            border-radius: 0 16px 16px 0;
-            line-height: 1.4;
-            flex-shrink: 0;
-        }
+  .actions { display: flex; gap: 12px; margin-bottom: 14px; }
+  .btn {
+    flex: 1;
+    height: 52px;
+    border-radius: 14px;
+    font-size: 17px;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform .1s, opacity .1s;
+  }
+  .btn:active { transform: scale(.97); opacity: .88; }
+  .btn-primary { background: #07C160; color: #fff; box-shadow: 0 4px 12px rgba(7,193,96,.3); }
+  .btn-blue { background: #1989fa; color: #fff; box-shadow: 0 4px 12px rgba(25,137,250,.3); }
 
-        /* 记录头部 — 使用flex-wrap适应小屏 */
-        .records-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 10px;
-            border-bottom: 1px solid #e2e8f0;
-            padding-bottom: 8px;
-            flex-shrink: 0;
-            gap: 10px 8px;
-            flex-wrap: wrap;
-        }
-        .records-header h3 {
-            font-size: 1.45rem;
-            font-weight: 630;
-            color: #0b1e3a;
-            white-space: nowrap;
-        }
-        .badge {
-            background: #dbeafe;
-            color: #1d4ed8;
-            border-radius: 40px;
-            padding: 5px 18px;
-            font-size: 0.95rem;
-            font-weight: 550;
-            border: 1px solid #a9c5fe;
-            white-space: nowrap;
-        }
-        /* 右侧按钮组 */
-        .header-actions {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-left: auto;  /* 靠右 */
-        }
-        .action-btn {
-            background: white;
-            border: 1.5px solid #bbcadd;
-            color: #2d4059;
-            font-size: 0.95rem;
-            padding: 6px 16px;
-            border-radius: 40px;
-            cursor: pointer;
-            transition: 0.12s;
-            font-weight: 500;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            white-space: nowrap;
-            touch-action: manipulation;
-        }
-        .action-btn:hover {
-            background: #ecf2fa;
-            border-color: #8ba0c0;
-            color: #0b1e3a;
-        }
-        .action-btn:active {
-            background: #d9e2f0;
-            transform: scale(0.96);
-        }
-        /* 相册按钮微调 */
-        .album-btn {
-            padding: 6px 18px;
-        }
+  .mini-btn {
+    background: none; border: none; color: #576b95;
+    font-size: 13px; padding: 6px 2px; cursor: pointer;
+  }
 
-        #list {
-            list-style: none;
-            padding: 4px 6px;
-            margin: 0 0 6px 0;
-            overflow-y: auto;
-            background: #f9fcff;
-            border: 1px solid #e6edf6;
-            border-radius: 24px;
-            flex: 1 1 auto;
-            min-height: 140px;
-        }
+  .list-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 6px; font-size: 14px; color: #666;
+  }
+  .list-head b { color: #07C160; font-size: 16px; }
+  ul#list { list-style: none; margin: 0; padding: 0; }
+  .item { padding: 12px 0; border-bottom: 1px solid #f2f2f2; }
+  .item:last-child { border-bottom: none; }
+  .item-top { display: flex; align-items: center; gap: 8px; }
+  .idx {
+    background: #eafaf0; color: #07C160; font-weight: 700;
+    border-radius: 6px; padding: 1px 8px; font-size: 12px;
+  }
+  .time { font-size: 13px; color: #999; font-variant-numeric: tabular-nums; }
+  .del { margin-left: auto; color: #fa5151; background: none; border: none; font-size: 13px; padding: 4px 6px; }
+  .content { font-size: 15px; line-height: 1.55; margin-top: 6px; word-break: break-all; color: #1a1a1a; }
+  a.content {
+    display: block;
+    color: #1989fa;
+    text-decoration: underline;
+    -webkit-touch-callout: default;
+  }
+  .dup-tag {
+    display: inline-block;
+    margin-left: 6px;
+    background: #fff3e0;
+    color: #fa8c16;
+    font-size: 11px;
+    border-radius: 4px;
+    padding: 0 5px;
+    line-height: 18px;
+    vertical-align: middle;
+  }
+  .empty { text-align: center; color: #bbb; font-size: 14px; padding: 26px 0; }
 
-        #list li {
-            background: white;
-            margin: 8px 10px;
-            padding: 14px 18px;
-            border-radius: 40px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.02);
-            border: 1px solid #e2ebf5;
-            font-size: 0.98rem;
-            word-break: break-all;
-            transition: 0.08s;
-        }
-        #list li a {
-            color: #1d4ed8;
-            text-decoration: none;
-            font-weight: 550;
-            display: inline-block;
-            width: 100%;
-        }
-        #list li a:hover {
-            text-decoration: underline;
-            color: #2563eb;
-        }
-        #list li:has(a) {
-            background: #edf5ff;
-            border-color: #adc8ff;
-        }
+  .mask {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: #000; z-index: 999;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .mask.hidden { display: none; }
+  .mask-inner { width: 100%; max-width: 420px; }
+  #reader { width: 100%; border-radius: 14px; overflow: hidden; min-height: 240px; }
+  #reader video { width: 100% !important; height: auto !important; border-radius: 14px; }
+  #reader img { display: none !important; }
+  .mask-tips { color: #fff; font-size: 15px; text-align: center; margin: 18px 0 4px; }
+  .mask-cancel {
+    width: 100%; height: 48px; margin-top: 16px;
+    background: rgba(255,255,255,.14); color: #fff;
+    border: none; border-radius: 14px; font-size: 16px;
+  }
 
-        #video-container {
-            width: 100%;
-            border-radius: 28px;
-            overflow: hidden;
-            background: #0b1424;
-            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 15px 25px -8px rgba(0,0,0,0.5);
-            margin: 6px 0 8px 0;
-            position: relative;
-            aspect-ratio: 4/3;
-            display: none;
-            flex-shrink: 0;
-        }
-        #video {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-            background: #1a253b;
-        }
-        canvas {
-            display: none;
-        }
-        .info-message {
-            background: #e3f0ff;
-            color: #004e9e;
-            padding: 12px 20px;
-            border-radius: 50px;
-            font-size: 1rem;
-            margin: 4px 0 8px 0;
-            text-align: center;
-            border: 1px solid #b8d3ff;
-            font-weight: 480;
-            box-shadow: 0 2px 8px rgba(0,70,150,0.05);
-            flex-shrink: 0;
-            display: none;
-        }
+  .imgmask {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: #000; z-index: 1000;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 14px;
+  }
+  .imgmask.hidden { display: none; }
+  .imgmask img {
+    max-width: 100%; max-height: 78vh; display: block;
+    border-radius: 10px; background: #fff;
+  }
+  .imgmask .tip { color: #aaa; font-size: 13px; margin-top: 14px; text-align: center; }
+  .imgmask .close {
+    margin-top: 14px; background: rgba(255,255,255,.16); color: #fff;
+    border: none; border-radius: 22px; padding: 10px 34px; font-size: 16px;
+  }
 
-        .scan-footer {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            margin-top: 10px;
-            flex-shrink: 0;
-            width: 100%;
-            gap: 6px;
-        }
-
-        .scan-btn {
-            background: #0f2b5c;
-            color: white;
-            border: none;
-            font-size: 1.8rem;
-            font-weight: 600;
-            padding: 18px 30px;
-            border-radius: 70px;
-            width: 90%;
-            max-width: 360px;
-            box-shadow: 0 12px 24px rgba(15,43,92,0.4);
-            cursor: pointer;
-            transition: 0.15s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            border: 1px solid rgba(255,255,255,0.2);
-            letter-spacing: 0.8px;
-            touch-action: manipulation;
-        }
-        .scan-btn:hover {
-            background: #1e3f7a;
-            transform: scale(1.01);
-            box-shadow: 0 16px 28px rgba(30,64,175,0.5);
-        }
-        .scan-btn:active {
-            transform: scale(0.96);
-            background: #0a1f44;
-        }
-
-        .footer-note {
-            color: #5b6f8a;
-            font-size: 0.82rem;
-            text-align: center;
-            padding: 4px 0 2px 0;
-            border-top: 1px dashed #d0ddeb;
-            width: 100%;
-        }
-
-        @media (max-width: 480px) {
-            .card {
-                padding: 16px 14px;
-                border-radius: 30px;
-            }
-            h1 {
-                font-size: 1.7rem;
-            }
-            .records-header {
-                gap: 6px 4px;
-            }
-            .action-btn {
-                padding: 6px 12px;
-                font-size: 0.9rem;
-            }
-            .album-btn {
-                padding: 6px 14px;
-            }
-            .scan-btn {
-                font-size: 1.5rem;
-                padding: 16px 20px;
-            }
-        }
-    </style>
-    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  #toast {
+    position: fixed; left: 50%; bottom: 84px;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,.82); color: #fff;
+    padding: 10px 22px; border-radius: 22px; font-size: 14px;
+    opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 2000;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+</style>
 </head>
 <body>
-<div class="card">
-    <h1>📱 成哥扫码器 </h1>
 
-    <!-- 记录头部 + 双按钮 (相册 + 清空) -->
-    <div class="records-header">
-        <h3>📋 扫描记录</h3>
-        <span class="badge" id="recordCount">0</span>
-        <div class="header-actions">
-            <button class="action-btn album-btn" id="albumBtn">📷 相册</button>
-            <button class="action-btn" id="clearBtn">清空</button>
-        </div>
+<div class="app">
+  <div class="header">
+    <h1>二维码记录</h1>
+  </div>
+
+  <!-- 分享查看提示 -->
+  <div class="share-banner" id="shareBanner" style="display:none;">
+    <span>📤 分享查看模式 · 当前显示对方分享的记录</span>
+    <button id="exitShareBtn">退出查看</button>
+  </div>
+
+  <div class="card">
+    <label class="label" for="customer">客户姓名（这张单子的客户）</label>
+    <input type="text" id="customer" placeholder="请输入客户姓名" autocomplete="off">
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" id="scanBtn">📷 扫码</button>
+    <button class="btn btn-blue" id="imgBtn">🖼 生成图片</button>
+  </div>
+  <div style="text-align:center;margin:-6px 0 14px;">
+    <button class="mini-btn" id="manualBtn">手动输入二维码内容</button>
+  </div>
+
+  <div class="card">
+    <div class="list-head">
+      <span>记录列表（共 <b id="count">0</b> 条）</span>
+      <button class="mini-btn" id="clearBtn" style="color:#fa5151;">清空</button>
     </div>
-    <ul id="list">
-        <li style="color:#8a9bb5; justify-content:center; display: flex; ">📭 暂无记录</li>
-    </ul>
-
-    <div id="video-container">
-        <video id="video" playsinline></video>
-    </div>
-    <div id="liveMessage" class="info-message"></div>
-
-    <div class="scan-footer">
-        <button class="scan-btn" id="scanBtn">🔎 开始扫码</button>
-        <div class="footer-note">
-            ✦ 点击按钮开启/关闭摄像头 ✦ 相册识别不干扰摄像头 ✦
-        </div>
-    </div>
-
-    <canvas id="canvas"></canvas>
+    <ul id="list"></ul>
+  </div>
 </div>
 
+<div class="mask hidden" id="mask">
+  <div class="mask-inner">
+    <div id="reader"></div>
+    <div class="mask-tips">将二维码放入取景框内</div>
+    <button class="mask-cancel" id="cancelScan">取消</button>
+  </div>
+</div>
+
+<div class="imgmask hidden" id="imgMask">
+  <img id="imgOut" alt="">
+  <div class="tip">长按图片可保存 / 分享给朋友</div>
+  <button class="close" id="imgClose">关闭</button>
+</div>
+
+<div id="toast"></div>
+
 <script>
-(function() {
-    // ---------- DOM 元素 ----------
-    const scanBtn = document.getElementById('scanBtn');
-    const albumBtn = document.getElementById('albumBtn');
-    const videoContainer = document.getElementById('video-container');
-    const video = document.getElementById('video');
-    const canvas = document.getElementById('canvas');
-    const liveMessage = document.getElementById('liveMessage');
-    const listEl = document.getElementById('list');
-    const recordCountSpan = document.getElementById('recordCount');
-    const clearBtn = document.getElementById('clearBtn');
+/* ============================================================
+   基础工具
+   ============================================================ */
+const pad2 = n => (n < 10 ? '0' + n : '' + n);
+const WEEK = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
 
-    // ---------- 状态 ----------
-    let stream = null;
-    let scanning = false;          // 摄像头扫描中
-    let rafId = null;
-    let records = [];              // 存储顺序内容
-    let recordsSet = new Set();    // 去重
+function fmtDate(d){ return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+function fmtTime(d){ return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); }
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => (
+    { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]
+  ));
+}
+function isUrl(s){ return /^https?:\/\//i.test(String(s).trim()); }
 
-    const canvasCtx = canvas.getContext('2d');
+let toastTimer = null;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
 
-    // ---------- 通用函数 ----------
-    function isUrl(str) {
-        return /^https?:\/\//i.test(str);
+/* ---------- base64url 编解码（兼容中文） ---------- */
+function b64urlEncode(str){
+  let binary;
+  if (typeof TextEncoder !== 'undefined'){
+    const bytes = new TextEncoder().encode(str);
+    binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  } else {
+    binary = unescape(encodeURIComponent(str));
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64urlDecode(str){
+  str = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (str.length % 4) str += '=';
+  const binary = atob(str);
+  if (typeof TextDecoder !== 'undefined'){
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  return decodeURIComponent(escape(binary));
+}
+
+/* ============================================================
+   数据存储
+   ============================================================ */
+const STORAGE_KEY = 'qr_record_v2';
+const CUSTOMER_KEY = 'qr_customer_v2';
+let records = [];
+let shareMode = false;
+
+function loadData(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    records = raw ? JSON.parse(raw) : [];
+  } catch (e) { records = []; }
+  if (!Array.isArray(records)) records = [];
+}
+function saveData(){
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); } catch (e) {}
+}
+
+function loadCustomer(){
+  try {
+    const v = localStorage.getItem(CUSTOMER_KEY);
+    if (v) document.getElementById('customer').value = v;
+  } catch (e) {}
+}
+function getCustomer(){
+  return (document.getElementById('customer').value || '').trim();
+}
+
+/* ============================================================
+   渲染列表
+   ============================================================ */
+function render(){
+  const list = document.getElementById('list');
+  document.getElementById('count').textContent = records.length;
+
+  if (!records.length){
+    list.innerHTML = '<li class="empty">还没有记录，点击「扫码」开始</li>';
+    return;
+  }
+
+  const freq = {};
+  records.forEach(r => { freq[r.content] = (freq[r.content] || 0) + 1; });
+
+  list.innerHTML = records.map((r, i) => {
+    const dupTag = freq[r.content] > 1
+      ? '<span class="dup-tag">重复</span>' : '';
+
+    const contentHtml = isUrl(r.content)
+      ? '<a class="content" href="' + esc(r.content) + '" target="_blank" rel="noopener noreferrer">' +
+          esc(r.content) + '</a>'
+      : '<div class="content">' + esc(r.content) + '</div>';
+
+    const delHtml = shareMode ? ''
+      : '<button class="del" data-id="' + esc(r.id) + '">删除</button>';
+
+    return '<li class="item">' +
+      '<div class="item-top">' +
+        '<span class="idx">' + (i + 1) + '</span>' +
+        '<span class="time">' + esc(r.date) + ' ' + esc(r.time) + '</span>' +
+        dupTag +
+        delHtml +
+      '</div>' +
+      contentHtml +
+    '</li>';
+  }).join('');
+}
+
+document.getElementById('list').addEventListener('click', function(e){
+  if (e.target.closest('a')) return;
+  const del = e.target.closest('.del');
+  if (!del) return;
+  const id = del.dataset.id;
+  records = records.filter(r => r.id !== id);
+  saveData();
+  render();
+  toast('已删除');
+});
+
+/* ============================================================
+   添加记录（含去重弹框）
+   ============================================================ */
+function addRecord(content){
+  const text = String(content || '').trim();
+  if (!text) { toast('内容为空'); return; }
+
+  const dup = records.find(r => r.content === text);
+  if (dup){
+    const shortText = text.length > 60 ? text.slice(0, 60) + '…' : text;
+    const ok = confirm(
+      '该二维码已记录过，请确认是否重复！\n\n' +
+      '首次记录：' + dup.date + ' ' + dup.time + '\n' +
+      '内容：' + shortText + '\n\n' +
+      '点击「确定」仍要添加；点击「取消」放弃本次添加。'
+    );
+    if (!ok){
+      toast('已取消，未添加重复记录');
+      return;
     }
+  }
 
-    // 更新列表UI
-    function renderRecords() {
-        recordCountSpan.textContent = records.length;
+  const now = new Date();
+  records.push({
+    id: Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+    ts: now.getTime(),
+    date: fmtDate(now),
+    time: fmtTime(now),
+    content: text
+  });
+  saveData();
+  render();
+  toast(dup ? '已重复添加' : '已记录 ✓');
+}
 
-        if (records.length === 0) {
-            listEl.innerHTML = '<li style="color:#8a9bb5; justify-content:center; display: flex; ">📭 暂无记录</li>';
-            return;
-        }
+/* ============================================================
+   手动输入
+   ============================================================ */
+document.getElementById('manualBtn').addEventListener('click', function(){
+  const t = prompt('请输入 / 粘贴二维码内容：');
+  if (t && t.trim()) addRecord(t.trim());
+});
 
-        const fragment = document.createDocumentFragment();
-        records.forEach((text, index) => {
-            const li = document.createElement('li');
-            const numberedText = `${index + 1}. ${text}`;
+/* ============================================================
+   扫码（html5-qrcode，按需加载）
+   ============================================================ */
+let scanner = null;
+let libPromise = null;
 
-            if (isUrl(text)) {
-                const a = document.createElement('a');
-                a.href = text;
-                a.target = '_blank';
-                a.rel = 'noopener noreferrer';
-                a.textContent = numberedText;
-                li.appendChild(a);
-            } else {
-                li.textContent = numberedText;
-            }
-            fragment.appendChild(li);
-        });
-        listEl.innerHTML = '';
-        listEl.appendChild(fragment);
+function loadScript(src){
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = true;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('load fail: ' + src));
+    document.head.appendChild(s);
+  });
+}
+
+function ensureScannerLib(){
+  if (window.Html5Qrcode) return Promise.resolve();
+  if (libPromise) return libPromise;
+
+  const urls = [
+    'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js',
+    'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js'
+  ];
+
+  libPromise = (async () => {
+    for (const u of urls){
+      try {
+        await loadScript(u);
+        if (window.Html5Qrcode) return;
+      } catch (e) {}
     }
+    libPromise = null;
+    throw new Error('扫码组件加载失败，请检查网络后重试');
+  })();
 
-    // 显示短暂提示 (用liveMessage)
-    function flashMessage(msg, isSuccess = true, duration = 2600) {
-        liveMessage.style.display = 'block';
-        liveMessage.textContent = msg;
-        if (isSuccess) {
-            liveMessage.style.background = '#dcfce7';
-            liveMessage.style.color = '#166534';
-        } else {
-            liveMessage.style.background = '#fee2e2';
-            liveMessage.style.color = '#991b1b';
-        }
-        setTimeout(() => {
-            if (liveMessage) liveMessage.style.display = 'none';
-        }, duration);
-    }
+  return libPromise;
+}
 
-    // ---------- 核心：添加记录 (去重、渲染、提示) ----------
-    /**
-     * 添加一条记录到列表
-     * @param {string} raw 原始扫描内容
-     * @returns {boolean} 是否真正添加 (true=新记录, false=空/重复)
-     */
-    function addRecord(raw) {
-        const trimmed = (raw || '').trim();
-        if (trimmed === '') {
-            alert('⚠️ 二维码内容为空，已忽略');
-            return false;
-        }
+async function startScan(){
+  const mask = document.getElementById('mask');
+  mask.classList.remove('hidden');
 
-        if (recordsSet.has(trimmed)) {
-            alert('⏸️ 重复扫码，未记录:\n' + trimmed);
-            return false;
-        }
+  try {
+    await ensureScannerLib();
+  } catch (err) {
+    mask.classList.add('hidden');
+    alert(err.message || '扫码组件加载失败');
+    return;
+  }
 
-        // 添加新记录
-        records.push(trimmed);
-        recordsSet.add(trimmed);
-        renderRecords();
+  const readerEl = document.getElementById('reader');
+  readerEl.innerHTML = '';
+  let handled = false;
 
-        // 成功提示
-        flashMessage('✅ 已记录: ' + (trimmed.length > 35 ? trimmed.slice(0,35)+'…' : trimmed), true);
-        return true;
-    }
-
-    // ---------- 摄像头停止 ----------
-    function stopScan() {
-        if (rafId) {
-            cancelAnimationFrame(rafId);
-            rafId = null;
-        }
-        scanning = false;
-
-        if (stream) {
-            stream.getTracks().forEach(track => track.stop());
-            stream = null;
-            video.srcObject = null;
-        }
-
-        videoContainer.style.display = 'none';
-        liveMessage.style.display = 'none';
-    }
-
-    // ---------- 摄像头扫描结果处理 (扫到即停) ----------
-    function handleCameraResult(rawData) {
-        stopScan();   // 无论结果如何，关闭摄像头
-
-        const trimmed = (rawData || '').trim();
-        if (trimmed === '') {
-            alert('⚠️ 二维码内容为空');
-            return;
-        }
-
-        if (recordsSet.has(trimmed)) {
-            alert('⏸️ 重复扫码，未记录:\n' + trimmed);
-            return;
-        }
-
-        // 添加记录
-        records.push(trimmed);
-        recordsSet.add(trimmed);
-        renderRecords();
-        flashMessage('✅ 已记录: ' + (trimmed.length > 35 ? trimmed.slice(0,35)+'…' : trimmed), true);
-    }
-
-    // ---------- 扫描帧循环 (仅摄像头) ----------
-    function scanFrame() {
-        if (!scanning) return;
-
-        if (video.readyState === video.HAVE_ENOUGH_DATA) {
-            const vidWidth = video.videoWidth;
-            const vidHeight = video.videoHeight;
-
-            if (vidWidth > 0 && vidHeight > 0) {
-                let targetWidth = vidWidth;
-                let targetHeight = vidHeight;
-                const MAX_DIM = 1280;
-                if (targetWidth > MAX_DIM) {
-                    targetHeight = Math.floor(targetHeight * MAX_DIM / targetWidth);
-                    targetWidth = MAX_DIM;
-                }
-                if (targetHeight > MAX_DIM) {
-                    targetWidth = Math.floor(targetWidth * MAX_DIM / targetHeight);
-                    targetHeight = MAX_DIM;
-                }
-
-                if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
-                    canvas.width = targetWidth;
-                    canvas.height = targetHeight;
-                }
-
-                canvasCtx.drawImage(video, 0, 0, vidWidth, vidHeight, 0, 0, targetWidth, targetHeight);
-                const imageData = canvasCtx.getImageData(0, 0, targetWidth, targetHeight);
-
-                const code = jsQR(imageData.data, targetWidth, targetHeight, {
-                    inversionAttempts: 'attemptBoth'
-                });
-
-                if (code) {
-                    console.log('二维码解码成功:', code.data);
-                    handleCameraResult(code.data);
-                    return;  // handleCameraResult 已调用 stopScan
-                }
-            }
-        }
-
-        if (scanning) {
-            rafId = requestAnimationFrame(scanFrame);
-        }
-    }
-
-    // ---------- 切换摄像头 (开始/停止) ----------
-    async function toggleScan() {
-        if (scanning) {
-            stopScan();
-            flashMessage('⏹️ 摄像头已关闭', false, 1500);
-            return;
-        }
-
-        // 关闭之前的残余，重新开始
-        stopScan();
-
-        videoContainer.style.display = 'block';
-        liveMessage.style.display = 'block';
-        liveMessage.textContent = '⏳ 请求摄像头...';
-        liveMessage.style.background = '#fff4d9';
-        liveMessage.style.color = '#7a5d00';
-
-        try {
-            stream = await navigator.mediaDevices.getUserMedia({
-                video: {
-                    facingMode: { ideal: 'environment' },
-                    width: { ideal: 1920 },
-                    height: { ideal: 1080 }
-                }
-            });
-
-            video.srcObject = stream;
-            await video.play();
-
-            liveMessage.textContent = '🔍 摄像头已开启，对准二维码 (识别中...)';
-            liveMessage.style.background = '#d4e6ff';
-            liveMessage.style.color = '#004080';
-
-            scanning = true;
-            if (rafId) cancelAnimationFrame(rafId);
-            rafId = requestAnimationFrame(scanFrame);
-
-        } catch (err) {
-            console.error('摄像头错误:', err);
-            let errorMsg = err.message || '';
-            if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-                errorMsg = '摄像头权限被拒绝。请在浏览器设置中允许。';
-            } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
-                errorMsg = '未检测到摄像头设备。';
-            } else if (err.name === 'NotReadableError' || err.name === 'TrackStartError') {
-                errorMsg = '摄像头正被其他应用占用，请关闭后重试。';
-            } else {
-                errorMsg = '无法访问摄像头: ' + (errorMsg || '未知错误');
-            }
-            liveMessage.style.background = '#ffe3e3';
-            liveMessage.style.color = '#b91c1c';
-            liveMessage.textContent = '❌ ' + errorMsg;
-            videoContainer.style.display = 'none';
-            stopScan(); // 确保状态清理
-        }
-    }
-
-    // ---------- 相册识别 (从图片解码) ----------
-    function handleAlbumImage() {
-        // 创建临时 file input
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = 'image/*';
-        input.style.display = 'none';
-        document.body.appendChild(input); // 添加到body才能触发
-
-        input.addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (!file) {
-                document.body.removeChild(input);
-                return;
-            }
-
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                const dataUrl = event.target.result;
-
-                const img = new Image();
-                img.onload = () => {
-                    // 创建临时canvas (避免与摄像头冲突)
-                    const tempCanvas = document.createElement('canvas');
-                    const tempCtx = tempCanvas.getContext('2d');
-
-                    // 控制图片最大尺寸
-                    let width = img.width;
-                    let height = img.height;
-                    const MAX_DIM = 1280;
-                    if (width > MAX_DIM) {
-                        height = Math.floor(height * MAX_DIM / width);
-                        width = MAX_DIM;
-                    }
-                    if (height > MAX_DIM) {
-                        width = Math.floor(width * MAX_DIM / height);
-                        height = MAX_DIM;
-                    }
-
-                    tempCanvas.width = width;
-                    tempCanvas.height = height;
-                    tempCtx.drawImage(img, 0, 0, width, height);
-
-                    const imageData = tempCtx.getImageData(0, 0, width, height);
-                    const code = jsQR(imageData.data, width, height, {
-                        inversionAttempts: 'attemptBoth'
-                    });
-
-                    if (code) {
-                        // 成功解码，使用addRecord (不关闭摄像头)
-                        const added = addRecord(code.data);
-                        if (!added) {
-                            // 重复或空已在addRecord中弹窗，此处无需额外处理
-                        }
-                    } else {
-                        alert('❌ 图片中未识别到二维码');
-                    }
-
-                    // 清理临时input
-                    document.body.removeChild(input);
-                };
-                img.src = dataUrl;
-            };
-            reader.readAsDataURL(file);
-        });
-
-        // 确保即使点击取消也能移除input
-        input.addEventListener('cancel', function() {
-            document.body.removeChild(input);
-        });
-
-        input.click(); // 打开文件选择器
-    }
-
-    // ---------- 事件绑定 ----------
-    scanBtn.addEventListener('click', toggleScan);
-
-    albumBtn.addEventListener('click', function() {
-        // 如果当前有扫描，不影响，直接打开相册
-        handleAlbumImage();
+  try {
+    scanner = new Html5Qrcode('reader', {
+      formatsToSupport: [ Html5QrcodeSupportedFormats.QR_CODE ],
+      verbose: false
     });
 
-    clearBtn.addEventListener('click', () => {
-        if (records.length === 0) {
-            alert('记录已经是空的');
-            return;
+    await scanner.start(
+      { facingMode: 'environment' },
+      {
+        fps: 10,
+        qrbox: function(w, h){
+          const s = Math.floor(Math.min(w, h) * 0.72);
+          return { width: s, height: s };
         }
-        records = [];
-        recordsSet.clear();
-        renderRecords();
-        liveMessage.style.display = 'none';
-    });
+      },
+      function(decodedText){
+        if (handled) return;
+        handled = true;
+        onDecoded(decodedText);
+      },
+      function(){}
+    );
+  } catch (err) {
+    mask.classList.add('hidden');
+    scanner = null;
+    alert(
+      '无法打开摄像头：' + ((err && err.message) ? err.message : err) +
+      '\n\n请确认：\n1. 页面使用 https 打开\n2. 已允许微信使用相机\n3. 或改用「手动输入二维码内容」'
+    );
+  }
+}
 
-    window.addEventListener('beforeunload', () => {
-        if (stream) {
-            stream.getTracks().forEach(track => track.stop());
-        }
-        if (rafId) cancelAnimationFrame(rafId);
-    });
+async function stopScan(){
+  const mask = document.getElementById('mask');
+  const s = scanner;
+  scanner = null;
 
-    // 初始化
-    renderRecords();
+  if (s){
+    try { await s.stop(); } catch (e) {}
+    try { s.clear(); } catch (e) {}
+  }
+  document.getElementById('reader').innerHTML = '';
+  mask.classList.add('hidden');
+}
+
+async function onDecoded(text){
+  try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
+  await stopScan();
+  addRecord(String(text).trim());
+}
+
+document.getElementById('scanBtn').addEventListener('click', startScan);
+document.getElementById('cancelScan').addEventListener('click', stopScan);
+
+/* ============================================================
+   二维码库（qrcode-generator，同步生成，按需加载）
+   ============================================================ */
+let qrLibPromise = null;
+
+function ensureQrLib(){
+  if (window.qrcode) return Promise.resolve();
+  if (qrLibPromise) return qrLibPromise;
+
+  const urls = [
+    'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js',
+    'https://unpkg.com/qrcode-generator@1.4.4/qrcode.min.js'
+  ];
+
+  qrLibPromise = (async () => {
+    for (const u of urls){
+      try {
+        await loadScript(u);
+        if (window.qrcode) return;
+      } catch (e) {}
+    }
+    qrLibPromise = null;
+    throw new Error('二维码组件加载失败，请检查网络');
+  })();
+
+  return qrLibPromise;
+}
+
+/* 把二维码画到 canvas */
+function drawQR(ctx, text, x, y, size){
+  if (!window.qrcode) return;
+
+  let qr;
+  try {
+    qr = qrcode(0, 'L');
+    qr.addData(text);
+    qr.make();
+  } catch (e) {
+    ctx.fillStyle = '#fff3e0';
+    ctx.fillRect(x, y, size, size);
+    ctx.fillStyle = '#d46b08';
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('数据过多', x + size / 2, y + size / 2 - 10);
+    ctx.fillText('无法生成二维码', x + size / 2, y + size / 2 + 10);
+    return;
+  }
+
+  const count = qr.getModuleCount();
+  const cell = 4;
+  const tmpSize = count * cell;
+  const tmp = document.createElement('canvas');
+  tmp.width = tmpSize;
+  tmp.height = tmpSize;
+  const tctx = tmp.getContext('2d');
+  tctx.fillStyle = '#ffffff';
+  tctx.fillRect(0, 0, tmpSize, tmpSize);
+  tctx.fillStyle = '#000000';
+  for (let r = 0; r < count; r++){
+    for (let c = 0; c < count; c++){
+      if (qr.isDark(r, c)){
+        tctx.fillRect(c * cell, r * cell, cell, cell);
+      }
+    }
+  }
+
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(tmp, x, y, size, size);
+  ctx.imageSmoothingEnabled = true;
+}
+
+/* ============================================================
+   分享 URL 构建与解码
+   ============================================================ */
+function getShareBaseUrl(){
+  try {
+    const u = new URL(location.href);
+    u.hash = '';
+    u.search = '';
+    return u.href;
+  } catch (e) {
+    return location.href.split('#')[0].split('?')[0];
+  }
+}
+
+function buildShareUrl(){
+  const base = getShareBaseUrl();
+  const payload = {
+    c: getCustomer(),
+    r: records.map(r => [r.date, r.time, r.content])
+  };
+  const encoded = b64urlEncode(JSON.stringify(payload));
+  return base + '#v=' + encoded;
+}
+
+function decodeShareData(b64){
+  try {
+    const json = b64urlDecode(b64);
+    const payload = JSON.parse(json);
+    return {
+      customer: payload.c || '',
+      records: (payload.r || []).map((r, i) => ({
+        id: 'share_' + i,
+        ts: 0,
+        date: r[0] || '',
+        time: r[1] || '',
+        content: r[2] || ''
+      }))
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ============================================================
+   生成图片
+   ============================================================ */
+function wrapText(ctx, text, maxWidth){
+  const out = [];
+  const paragraphs = String(text).split('\n');
+
+  for (const para of paragraphs){
+    if (para === ''){ out.push(''); continue; }
+    let line = '';
+    for (const ch of Array.from(para)){
+      if (ctx.measureText(line + ch).width > maxWidth && line !== ''){
+        out.push(line);
+        line = ch;
+      } else {
+        line += ch;
+      }
+    }
+    if (line !== '') out.push(line);
+  }
+  return out.length ? out : [''];
+}
+
+function buildCanvas(){
+  const W = 750;
+  const PAD = 44;
+  const MAXW = W - PAD * 2;
+  const QR_SIZE = 160;
+  const QR_X = W - PAD - QR_SIZE;
+  const QR_Y = PAD;
+
+  const FONT = '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  const F = {
+    title: 'bold 46px ' + FONT,
+    date:  'normal 28px ' + FONT,
+    cust:  'bold 38px ' + FONT,
+    meta:  'normal 26px ' + FONT,
+    body:  'normal 30px ' + FONT,
+    foot:  'normal 22px ' + FONT
+  };
+
+  const mctx = document.createElement('canvas').getContext('2d');
+  const blocks = [];
+  let y = PAD;
+
+  function pushText(str, font, color, lineH, gap, align){
+    mctx.font = font;
+    const lines = wrapText(mctx, String(str), MAXW);
+    blocks.push({
+      type: 'text', lines: lines, font: font, color: color,
+      lineH: lineH, y: y, align: align || 'left'
+    });
+    y += lines.length * lineH + gap;
+  }
+
+  function pushHR(gap){
+    blocks.push({ type: 'hr', y: y });
+    y += gap;
+  }
+
+  const now = new Date();
+  const customerName = getCustomer();
+  const shareUrl = buildShareUrl();
+
+  /* 右上角二维码 */
+  blocks.push({ type: 'qr', text: shareUrl, x: QR_X, y: QR_Y, size: QR_SIZE });
+
+  /* 标题和日期（左侧） */
+  blocks.push({
+    type: 'text', lines: ['二维码记录'], font: F.title, color: '#111111',
+    lineH: 56, y: QR_Y + 42, align: 'left', x: PAD
+  });
+  blocks.push({
+    type: 'text', lines: [fmtDate(now) + '  ' + WEEK[now.getDay()]], font: F.date, color: '#8a8a8a',
+    lineH: 40, y: QR_Y + 106, align: 'left', x: PAD
+  });
+
+  /* 从二维码下方继续 */
+  y = QR_Y + QR_SIZE + 24;
+  pushHR(30);
+
+  /* 客户 */
+  pushText('客户：' + (customerName || '未填写'), F.cust, '#07C160', 56, 8, 'left');
+
+  /* 记录 */
+  if (!records.length){
+    pushText('暂无记录', F.body, '#999999', 46, 24, 'center');
+  } else {
+    records.forEach(function(r, i){
+      pushText((i + 1) + '.  ' + r.date + '  ' + r.time, F.meta, '#9a9a9a', 38, 4);
+      pushText(r.content, F.body, '#1a1a1a', 44, 18);
+    });
+  }
+
+  /* 底部 */
+  pushHR(26);
+  pushText('生成时间：' + fmtDate(now) + ' ' + fmtTime(now), F.foot, '#b8b8b8', 34, 0, 'center');
+
+  const H = y + PAD;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = 'top';
+
+  blocks.forEach(function(b){
+    if (b.type === 'qr'){
+      drawQR(ctx, b.text, b.x, b.y, b.size);
+      return;
+    }
+    if (b.type === 'hr'){
+      ctx.fillStyle = '#eeeeee';
+      ctx.fillRect(PAD, b.y, MAXW, 2);
+      return;
+    }
+    ctx.font = b.font;
+    ctx.fillStyle = b.color;
+    ctx.textAlign = b.align;
+    const x = (typeof b.x === 'number') ? b.x : (b.align === 'center' ? W / 2 : PAD);
+    b.lines.forEach(function(ln, i){
+      ctx.fillText(ln, x, b.y + i * b.lineH);
+    });
+  });
+
+  return canvas;
+}
+
+async function showImage(){
+  if (!records.length){
+    toast('还没有记录');
+    return;
+  }
+  if (!getCustomer()){
+    toast('建议先填写客户姓名');
+  }
+
+  try {
+    await ensureQrLib();
+  } catch (err) {
+    alert(err.message || '二维码组件加载失败');
+    return;
+  }
+
+  if (location.protocol === 'file:'){
+    toast('提示：当前是本地文件打开，扫码可能无法访问，请部署到服务器');
+  }
+
+  let dataUrl;
+  try {
+    dataUrl = buildCanvas().toDataURL('image/png');
+  } catch (e) {
+    alert('生成图片失败：' + (e && e.message ? e.message : e));
+    return;
+  }
+
+  const img = document.getElementById('imgOut');
+  img.src = dataUrl;
+  document.getElementById('imgMask').classList.remove('hidden');
+}
+
+document.getElementById('imgBtn').addEventListener('click', showImage);
+document.getElementById('imgClose').addEventListener('click', function(){
+  document.getElementById('imgMask').classList.add('hidden');
+  document.getElementById('imgOut').src = '';
+});
+
+/* ============================================================
+   清空
+   ============================================================ */
+document.getElementById('clearBtn').addEventListener('click', function(){
+  if (!records.length){ toast('没有可清空的记录'); return; }
+  if (confirm('确定要清空全部 ' + records.length + ' 条记录吗？')){
+    records = [];
+    saveData();
+    render();
+    toast('已清空');
+  }
+});
+
+/* ============================================================
+   分享查看模式
+   ============================================================ */
+function enterShareMode(data){
+  shareMode = true;
+  records = data.records;
+  document.getElementById('customer').value = data.customer;
+  document.getElementById('customer').readOnly = true;
+  document.querySelector('.actions').style.display = 'none';
+  document.getElementById('manualBtn').style.display = 'none';
+  document.getElementById('clearBtn').style.display = 'none';
+  document.getElementById('shareBanner').style.display = 'flex';
+  render();
+}
+
+function exitShareMode(){
+  location.hash = '';
+  shareMode = false;
+  loadData();
+  loadCustomer();
+  document.getElementById('customer').readOnly = false;
+  document.querySelector('.actions').style.display = '';
+  document.getElementById('manualBtn').style.display = '';
+  document.getElementById('clearBtn').style.display = '';
+  document.getElementById('shareBanner').style.display = 'none';
+  render();
+  toast('已退出分享查看');
+}
+
+document.getElementById('exitShareBtn').addEventListener('click', exitShareMode);
+
+/* ============================================================
+   初始化
+   ============================================================ */
+(function init(){
+  const h = location.hash;
+  if (h && h.startsWith('#v=')){
+    const data = decodeShareData(h.slice(3));
+    if (data){
+      enterShareMode(data);
+      return;
+    } else {
+      toast('分享链接无效或已损坏');
+    }
+  }
+  loadData();
+  loadCustomer();
+  render();
 })();
+
+document.getElementById('customer').addEventListener('input', function(){
+  if (shareMode) return;
+  try { localStorage.setItem(CUSTOMER_KEY, this.value); } catch (e) {}
+});
 </script>
 </body>
 </html>
