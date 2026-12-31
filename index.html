@@ -29,6 +29,18 @@
   }
   .header h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 1px; }
 
+  .notice {
+    background: #fff7e6;
+    border: 1px solid #ffd591;
+    color: #ad6800;
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .notice.hidden { display: none; }
+
   .card {
     background: #fff;
     border-radius: 16px;
@@ -76,7 +88,7 @@
   .btn-purple { background: #722ed1; color: #fff; box-shadow: 0 4px 12px rgba(114,46,209,.3); }
   .btn:disabled { opacity: .6; }
 
-  #albumInput {
+  .file-input {
     position: absolute;
     left: 0; top: 0;
     width: 100%; height: 100%;
@@ -180,6 +192,8 @@
     <h1>二维码记录</h1>
   </div>
 
+  <div class="notice hidden" id="envNotice"></div>
+
   <div class="card">
     <label class="label" for="customer">客户姓名（这张单子的客户）</label>
     <input type="text" id="customer" placeholder="请输入客户姓名" autocomplete="off">
@@ -189,7 +203,7 @@
     <button class="btn btn-primary" id="scanBtn">📷 扫码</button>
     <button class="btn btn-blue" id="imgBtn">🖼 生成图片</button>
     <label class="btn btn-purple" id="albumBtn">📁 相册
-      <input type="file" id="albumInput" accept="image/*">
+      <input type="file" class="file-input" id="albumInput" accept="image/*">
     </label>
   </div>
 
@@ -262,6 +276,22 @@ function b64urlDecode(str){
 /* ---------- 时间戳压缩 ---------- */
 function encodeTs(ts){ return Math.floor(ts / 1000).toString(36); }
 function decodeTs(str){ return parseInt(str, 36) * 1000; }
+
+/* ============================================================
+   环境检测（方案二：HTTPS + 微信识别 + 降级引导）
+   ============================================================ */
+const IS_WECHAT = /MicroMessenger/i.test(navigator.userAgent);
+const IS_HTTPS = location.protocol === 'https:' ||
+                 location.hostname === 'localhost' ||
+                 location.hostname === '127.0.0.1';
+
+(function showEnvNotice(){
+  const el = document.getElementById('envNotice');
+  if (IS_WECHAT && !IS_HTTPS){
+    el.textContent = '⚠️ 当前是 HTTP 访问，微信内无法调用摄像头。请改用 HTTPS 部署，或点击「相册」识别二维码图片。';
+    el.classList.remove('hidden');
+  }
+})();
 
 /* ============================================================
    数据存储
@@ -439,7 +469,7 @@ function ensureQrLib(){
 }
 
 /* ============================================================
-   扫码库
+   扫码库（html5-qrcode）
    ============================================================ */
 let scannerLibPromise = null;
 
@@ -465,11 +495,24 @@ function ensureScannerLib(){
 }
 
 /* ============================================================
-   扫码（摄像头）
+   实时摄像头扫码（用户主动点击触发）
+   - 不在页面加载时自动调用
+   - 失败时给出降级引导：相册识别 / 浏览器打开
    ============================================================ */
 let scanner = null;
 
 async function startScan(){
+  /* 非 HTTPS 在微信内无法调摄像头，直接引导降级 */
+  if (!IS_HTTPS){
+    alert(
+      '当前不是 HTTPS 环境，无法调用摄像头。\n\n' +
+      '可选方案：\n' +
+      '1) 点击「相册」选择二维码图片识别\n' +
+      '2) 将网站部署到 HTTPS 后再使用扫码'
+    );
+    return;
+  }
+
   const mask = document.getElementById('mask');
   mask.classList.remove('hidden');
 
@@ -510,10 +553,26 @@ async function startScan(){
   } catch (err) {
     mask.classList.add('hidden');
     scanner = null;
-    alert(
-      '无法打开摄像头：' + ((err && err.message) ? err.message : err) +
-      '\n\n请确认：\n1. 页面使用 https 打开\n2. 已允许微信使用相机'
-    );
+
+    const raw = (err && err.message) ? String(err.message) : String(err || '');
+    const isPermission = /NotAllowed|Permission|denied/i.test(raw);
+    const isNoDevice = /NotFound|No camera|Requested device/i.test(raw);
+
+    let tip;
+    if (isPermission){
+      tip = '摄像头权限被拒绝。\n\n请允许微信使用相机后重试，或改用「相册」识别二维码图片。';
+    } else if (isNoDevice){
+      tip = '未检测到可用摄像头。\n\n请改用「相册」选择二维码图片识别。';
+    } else if (IS_WECHAT){
+      tip = '微信内调用摄像头失败（可能被安全策略限制）。\n\n' +
+            '建议：\n' +
+            '1) 点击「相册」选择二维码图片识别\n' +
+            '2) 点击右上角「···」选择「在浏览器打开」后扫码';
+    } else {
+      tip = '无法打开摄像头：' + raw + '\n\n请改用「相册」识别二维码图片。';
+    }
+
+    alert(tip);
   }
 }
 
@@ -540,7 +599,7 @@ document.getElementById('scanBtn').addEventListener('click', startScan);
 document.getElementById('cancelScan').addEventListener('click', stopScan);
 
 /* ============================================================
-   相册识别二维码
+   相册识别二维码（降级方案，不依赖摄像头）
    ============================================================ */
 let albumBusy = false;
 
@@ -757,7 +816,6 @@ function buildCanvas(){
   y = QR_Y + QR_SIZE + 24;
   pushHR(30);
 
-  /* 只有填写了客户姓名才显示客户栏 */
   if (customerName){
     pushText('客户：' + customerName, F.cust, '#07C160', 56, 8, 'left');
   }
